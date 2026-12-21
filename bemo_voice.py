@@ -58,7 +58,12 @@ MULTI_SPACE_RE = re.compile(r"[ \t\u00A0]{2,}")
 
 
 def load_profile() -> dict:
-    return json.loads(PROFILE_PATH.read_text(encoding="utf-8"))
+    """Load the voice profile. BEMO_VOICE_PROFILE can point at a copy of it
+    (the cloud relay image ships the same file at /app/voice_profile.json, so the
+    online path and the offline generator use one profile and one pass)."""
+    override = os.environ.get("BEMO_VOICE_PROFILE", "").strip()
+    path = pathlib.Path(override) if override else PROFILE_PATH
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 # --------------------------------------------------------------------------- profile helpers
@@ -139,11 +144,18 @@ LETTER_NAMES_AR = {
     "v": "في", "w": "دبليو", "x": "إكس", "y": "واي", "z": "زد",
 }
 
+# Letters the ar-DZ base voice cannot read: measured with the ASR check
+# (scripts/b4/cloud/pron_eval.py). «ڨ» and «گ» were dropped or read as a glottal
+# stop; «ق» is read clearly in Darja words (the dialect reads ق as /g/ anyway).
+DIALECT_LETTER_FIX = str.maketrans({"ڨ": "ق", "گ": "ق"})
+
+
 def clean_tts_text(text: str) -> str:
     """Normalise text right before TTS: strip tatweel/zero-width chars, fix
-    spacing around punctuation, collapse repeated spaces, and turn ellipsis into
-    an Arabic comma so the Arabic base does not pause oddly."""
+    spacing around punctuation, collapse repeated spaces, turn ellipsis into an
+    Arabic comma, and replace letters the base voice cannot pronounce."""
     t = ZERO_WIDTH_RE.sub("", text)
+    t = t.translate(DIALECT_LETTER_FIX)
     t = t.replace("ـ", "").replace("…", "،")
     t = SPACE_BEFORE_PUNCT_RE.sub(r"\1", t)
     t = MULTI_SPACE_RE.sub(" ", t)
@@ -155,6 +167,85 @@ def _bare_ar(s: str) -> str:
     return TATWEEL_RE.sub("", HARAKAT_RE.sub("", s))
 
 
+# Prefix/suffix handling so ONE map entry also covers the clitic forms that
+# Darja writes as one word (والظل، للحاسوب، قدمك، قالتلو). The map keeps the base
+# word; the pass adds the clitic with its own vowel.
+CLITIC_PREFIX = {"و": "وَ", "ف": "فَ", "ب": "بِ", "ك": "كَ", "ل": "لِ"}
+CLITIC_SUFFIX = {"هاش": "هَاش", "هَا": "هَا", "هُمْ": "هُمْ", "كُمْ": "كُمْ",
+                 "كِش": "كِش", "نَا": "نَا", "ك": "ك", "ه": "ه", "و": "و"}
+SUN_LETTERS = "تثدذرزسشصضطظلن"
+
+
+def pronunciation_lookup(word: str, mapping: dict, depth: int = 0) -> str | None:
+    """Find the TTS form of `word`: exact, bare, or with its clitics.
+
+    Deterministic and recursion-limited. Returns None when the word is unknown,
+    so the caller can leave it untouched (never invent a pronunciation).
+    """
+    if not word:
+        return None
+    if word in mapping:
+        return mapping[word]
+    bare = _bare_ar(word)
+    if bare in mapping:
+        return mapping[bare]
+    if depth >= 3 or len(bare) < 4:
+        return None
+
+    # definite article: الحساس -> ال + حساس
+    if bare.startswith("ال") and len(bare) >= 5:
+        val = pronunciation_lookup(bare[2:], mapping, depth + 1)
+        if val:
+            return "ال" + val
+    # ل + ال written as «لل»: للحاسوب -> لِل + حاسوب
+    if bare.startswith("لل") and len(bare) >= 5:
+        val = pronunciation_lookup("ال" + bare[2:], mapping, depth + 1)
+        if val:
+            return "لِل" + val[2:]
+
+    # possessive / object suffix: قدمك -> قدم + ك
+    for suf in sorted(CLITIC_SUFFIX, key=len, reverse=True):
+        if bare.endswith(suf) and len(bare) - len(suf) >= 3:
+            val = pronunciation_lookup(bare[:-len(suf)], mapping, depth + 1)
+            if val:
+                return val + CLITIC_SUFFIX[suf]
+
+    # conjunction / preposition: والظل -> و + الظل
+    if bare[0] in CLITIC_PREFIX and len(bare) >= 4:
+        val = pronunciation_lookup(bare[1:], mapping, depth + 1)
+        if val:
+            return CLITIC_PREFIX[bare[0]] + val
+    return None
+
+
+def pronunciation_mode() -> str:
+    """BEMO_PRON_MODE: full (default) | sound (respellings only) | off.
+
+    `full` is the default because the pre-generated offline library was made
+    with the whole map: online must use the same text to sound the same.
+    """
+    mode = os.environ.get("BEMO_PRON_MODE", "full").strip().lower()
+    return mode if mode in ("full", "sound", "off") else "full"
+
+
+_pron_cache: dict[tuple[int, str], dict] = {}
+
+
+def pronunciation_map(mapping: dict) -> dict:
+    """The map as the active mode wants it (cached per profile object)."""
+    mode = pronunciation_mode()
+    if mode == "off":
+        return {}
+    if mode == "full":
+        return mapping
+    key = (id(mapping), mode)
+    cached = _pron_cache.get(key)
+    if cached is None:
+        cached = {k: v for k, v in mapping.items() if _bare_ar(k) != _bare_ar(v)}
+        _pron_cache[key] = cached
+    return cached
+
+
 def _apply_pronunciation(text: str, mapping: dict) -> str:
     """Apply TTS-only pronunciation overrides to Arabic-script words/phrases.
 
@@ -163,6 +254,7 @@ def _apply_pronunciation(text: str, mapping: dict) -> str:
     «مرحباً») still matches the bare-keyed override.  The text shown to the user
     (catalog) is never changed; only the TTS input changes.
     """
+    mapping = pronunciation_map(mapping)
     if not mapping:
         return text
     bare_index: dict[str, str] = {}
@@ -181,7 +273,12 @@ def _apply_pronunciation(text: str, mapping: dict) -> str:
         if w in mapping:
             return mapping[w]
         bare = _bare_ar(w)
-        return mapping.get(bare, bare_index.get(bare, w))
+        if bare in mapping:
+            return mapping[bare]
+        if bare in bare_index:
+            return bare_index[bare]
+        found = pronunciation_lookup(w, mapping)
+        return found if found else w
 
     return ARABIC_WORD_RE.sub(repl, text)
 
