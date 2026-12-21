@@ -48,6 +48,7 @@ from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import bemo_chip
+import bemo_speech_text
 from bemo_persona import PERSONA_VERSION, build_instructions
 
 EMOTIONS = [
@@ -299,9 +300,9 @@ def synth_speech(text, request_id):
         raise RelayError(502, "speech_bad_wav")
     info["audio_bytes"] = len(audio)
     info["audio_ms"] = bemo_chip.wav_duration_ms(audio)
-    log("speech ok id=%s voice=%s base=%dB out=%dB filter=%s speech=%.2fs filter=%.2fs" % (
+    log("speech ok id=%s voice=%s base=%dB out=%dB filter=%s speech=%.2fs filter=%.2fs tts_chars=%d" % (
         request_id, voice, len(raw), len(audio), info["filter"],
-        info["speech_ms"] / 1000.0, info["filter_ms"] / 1000.0))
+        info["speech_ms"] / 1000.0, info["filter_ms"] / 1000.0, len(text)))
     return base64.b64encode(audio).decode("ascii"), info
 
 
@@ -324,6 +325,8 @@ class Handler(BaseHTTPRequestHandler):
                              "model": cfg("FOUNDRY_DEPLOYMENT", "gpt-5-mini"),
                              "region": cfg("SPEECH_REGION", "francecentral"),
                              "persona": PERSONA_VERSION,
+                             "pronunciation": "bemo_voice.plan_segments",
+                             "pronunciation_ar_entries": len(bemo_speech_text.profile().get("pronunciation_ar", {})),
                              "audio_filter": bemo_chip.CHARACTER if bemo_chip.enabled() else "none",
                              "mode": "cloud" if CLOUD_MODE else "host"})
         else:
@@ -363,7 +366,10 @@ class Handler(BaseHTTPRequestHandler):
                 raise RelayError(400, "bad_reply_limit")
             t0 = time.time()
             speech, emotion, motor, servo, t_foundry = call_foundry(query, context, max_chars, request_id)
-            audio_b64, audio_info = synth_speech(speech, request_id)
+            # Same pronunciation pass as the offline library (one map, one code
+            # path). The reply text sent to the device stays unvocalised.
+            tts_text = bemo_speech_text.speech_text_for_tts(speech)
+            audio_b64, audio_info = synth_speech(tts_text, request_id)
             total = time.time() - t0
             payload = {
                 "speech_text": speech,
