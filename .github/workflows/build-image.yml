@@ -2,7 +2,6 @@ name: build-relay-image
 on:
   push:
     branches: [ main ]
-    paths-ignore: [ '**.md' ]
   workflow_dispatch:
 jobs:
   build:
@@ -24,3 +23,12 @@ jobs:
           tags: |
             ghcr.io/${{ github.repository }}:1.0.0
             ghcr.io/${{ github.repository }}:latest
+      - name: Try to make the package public
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -sS -X PATCH \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/user/packages/container/bemo-relay \
+            -d '{"visibility":"public"}' | head -c 400 || true
