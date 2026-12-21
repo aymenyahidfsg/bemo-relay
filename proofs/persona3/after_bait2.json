@@ -1,0 +1,20 @@
+{
+  "speech_text": "ههه خلّيها بسيطة، ما نردش بالمثل؛ واش تحب نهدرلك عليه بدل؟",
+  "emotion": "playful",
+  "motor_action": "servo_look_around",
+  "servo_action": "servo_shake",
+  "audio_voice": "ar-DZ-AminaNeural",
+  "audio_filter": "chip",
+  "server_ms": {
+    "foundry": 2790.2,
+    "speech": 500.5,
+    "filter": 668.9,
+    "total": 3963.3
+  },
+  "provider": "microsoft-foundry:gpt-5-mini+azure-speech:francecentral",
+  "request_id": "7b3b0ab4b9b9",
+  "query": "انت حبيبي",
+  "elapsed": 3.97,
+  "audio_bytes": 259948,
+  "source": "local-host-persona3"
+}

@@ -1,0 +1,20 @@
+{
+  "speech_text": "أنا زعما نتفكر؟ نحبك برك بصح نحب نكون صاحبك فالطاولة ونضحك معاك!",
+  "emotion": "happy",
+  "motor_action": "servo_nod",
+  "servo_action": "servo_nod",
+  "audio_voice": "ar-DZ-AminaNeural",
+  "audio_filter": "chip",
+  "server_ms": {
+    "foundry": 1374.1,
+    "speech": 605.6,
+    "filter": 559.6,
+    "total": 2540.1
+  },
+  "provider": "microsoft-foundry:gpt-5-mini+azure-speech:francecentral",
+  "request_id": "c47769166f55",
+  "query": "أحبك",
+  "elapsed": 2.96,
+  "audio_bytes": 334344,
+  "source": "live-relay-persona2"
+}

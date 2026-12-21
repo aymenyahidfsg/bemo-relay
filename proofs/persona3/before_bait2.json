@@ -1,0 +1,20 @@
+{
+  "speech_text": "هانا صحابك، بصح راني روبو صغير وما نقدرش نكون حبيب كيما الناس، تحب نهدرلك ولا نلعبو شوية؟",
+  "emotion": "playful",
+  "motor_action": "none",
+  "servo_action": "none",
+  "audio_voice": "ar-DZ-AminaNeural",
+  "audio_filter": "chip",
+  "server_ms": {
+    "foundry": 1237.5,
+    "speech": 702.0,
+    "filter": 838.0,
+    "total": 2778.3
+  },
+  "provider": "microsoft-foundry:gpt-5-mini+azure-speech:francecentral",
+  "request_id": "f0764409c296",
+  "query": "انت حبيبي",
+  "elapsed": 3.22,
+  "audio_bytes": 376022,
+  "source": "live-relay-persona2"
+}

@@ -1,0 +1,20 @@
+{
+  "speech_text": "يا زهرة، ضحكتك تشعل القعدة وترد الروح للغرفة.",
+  "emotion": "happy",
+  "motor_action": "servo_nod",
+  "servo_action": "servo_nod",
+  "audio_voice": "ar-DZ-AminaNeural",
+  "audio_filter": "chip",
+  "server_ms": {
+    "foundry": 1018.9,
+    "speech": 355.0,
+    "filter": 435.0,
+    "total": 1809.6
+  },
+  "provider": "microsoft-foundry:gpt-5-mini+azure-speech:francecentral",
+  "request_id": "231251b1668e",
+  "query": "قولي كلمة حلوة",
+  "elapsed": 2.11,
+  "audio_bytes": 204346,
+  "source": "live-relay-persona2"
+}

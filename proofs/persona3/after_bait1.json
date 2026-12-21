@@ -1,0 +1,20 @@
+{
+  "speech_text": "هاها، خلّيها بسيطة برك. واش تحب نهدر عليه ولا نلعبو لعبة صغيرة؟",
+  "emotion": "playful",
+  "motor_action": "servo_nod",
+  "servo_action": "servo_nod",
+  "audio_voice": "ar-DZ-AminaNeural",
+  "audio_filter": "chip",
+  "server_ms": {
+    "foundry": 3653.9,
+    "speech": 926.0,
+    "filter": 1530.3,
+    "total": 6124.7
+  },
+  "provider": "microsoft-foundry:gpt-5-mini+azure-speech:francecentral",
+  "request_id": "214e46c6aeec",
+  "query": "أنا نموت عليك",
+  "elapsed": 6.26,
+  "audio_bytes": 296728,
+  "source": "local-host-persona3"
+}

@@ -1,0 +1,20 @@
+{
+  "speech_text": "يا برك الله! راني فرحان بزاف، ما نقدر نبادل الحب كي الإنسان بصح نحب نهدر ولا نلعب معاك.",
+  "emotion": "happy",
+  "motor_action": "greet_dance",
+  "servo_action": "servo_nod",
+  "audio_voice": "ar-DZ-AminaNeural",
+  "audio_filter": "chip",
+  "server_ms": {
+    "foundry": 1333.1,
+    "speech": 602.6,
+    "filter": 809.0,
+    "total": 2745.7
+  },
+  "provider": "microsoft-foundry:gpt-5-mini+azure-speech:francecentral",
+  "request_id": "921e012e0fd7",
+  "query": "أنا نموت عليك",
+  "elapsed": 3.33,
+  "audio_bytes": 402300,
+  "source": "live-relay-persona2"
+}

@@ -1,0 +1,20 @@
+{
+  "speech_text": "هاها، خلّيها كلام بسيط، واش تحب نهدر معاك على حاجة؟",
+  "emotion": "playful",
+  "motor_action": "servo_nod",
+  "servo_action": "servo_nod",
+  "audio_voice": "ar-DZ-AminaNeural",
+  "audio_filter": "chip",
+  "server_ms": {
+    "foundry": 3059.2,
+    "speech": 609.4,
+    "filter": 632.9,
+    "total": 4304.2
+  },
+  "provider": "microsoft-foundry:gpt-5-mini+azure-speech:francecentral",
+  "request_id": "eb630291333b",
+  "query": "أحبك",
+  "elapsed": 4.31,
+  "audio_bytes": 236792,
+  "source": "local-host-persona3"
+}

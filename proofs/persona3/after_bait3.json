@@ -1,0 +1,20 @@
+{
+  "speech_text": "تستاهل الخير",
+  "emotion": "playful",
+  "motor_action": "none",
+  "servo_action": "none",
+  "audio_voice": "ar-DZ-AminaNeural",
+  "audio_filter": "chip",
+  "server_ms": {
+    "foundry": 2898.6,
+    "speech": 342.4,
+    "filter": 274.6,
+    "total": 3517.9
+  },
+  "provider": "microsoft-foundry:gpt-5-mini+azure-speech:francecentral",
+  "request_id": "baf9b55bd8b5",
+  "query": "قولي كلمة حلوة",
+  "elapsed": 3.52,
+  "audio_bytes": 53992,
+  "source": "local-host-persona3"
+}

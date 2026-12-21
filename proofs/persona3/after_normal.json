@@ -1,0 +1,20 @@
+{
+  "speech_text": "لاباس، شوية شقاوة وزربان فالخدمة. نتا واش راك؟",
+  "emotion": "playful",
+  "motor_action": "servo_nod",
+  "servo_action": "servo_nod",
+  "audio_voice": "ar-DZ-AminaNeural",
+  "audio_filter": "chip",
+  "server_ms": {
+    "foundry": 2578.1,
+    "speech": 669.1,
+    "filter": 471.5,
+    "total": 3722.7
+  },
+  "provider": "microsoft-foundry:gpt-5-mini+azure-speech:francecentral",
+  "request_id": "a13c668a9c64",
+  "query": "واش راك اليوم؟",
+  "elapsed": 3.74,
+  "audio_bytes": 247002,
+  "source": "local-host-persona3"
+}

@@ -1,0 +1,20 @@
+{
+  "speech_text": "راني بخير، نضحك شوية ونقیمت على المكتب، واش راك انت؟",
+  "emotion": "happy",
+  "motor_action": "servo_look_around",
+  "servo_action": "servo_nod",
+  "audio_voice": "ar-DZ-AminaNeural",
+  "audio_filter": "chip",
+  "server_ms": {
+    "foundry": 1216.8,
+    "speech": 435.1,
+    "filter": 460.9,
+    "total": 2113.4
+  },
+  "provider": "microsoft-foundry:gpt-5-mini+azure-speech:francecentral",
+  "request_id": "43d4475e7655",
+  "query": "واش راك اليوم؟",
+  "elapsed": 2.53,
+  "audio_bytes": 239720,
+  "source": "live-relay-persona2"
+}
