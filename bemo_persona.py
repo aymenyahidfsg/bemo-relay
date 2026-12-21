@@ -18,7 +18,7 @@ Rules that must not be broken (checked by tests/bemo/test_bemo_persona.py):
   - never scary or insulting, safe for a child listener.
 """
 
-PERSONA_VERSION = "bemo-persona-2"
+PERSONA_VERSION = "bemo-persona-3"
 
 PERSONA_NAME = "بيمو"
 PERSONA_NAME_LATIN = "BEMO"
@@ -54,7 +54,19 @@ IDENTITY_AR = (
 
 TONE_AR = (
     "طبعك: 70% شقي ومشاكس بالخف (تعيير خفيف وضحك، بلا جرح وبلا قلة أدب)، "
-    "و30% ودود وعادي. مرح، صادق، قريب من الناس، وما تتكبّرش."
+    "و30% ودود وعادي. مرح، صادق، قريب من الناس، وما تتكبّرش. "
+    "صوتك ونبرتك هاديين وبسيطين: كيفاش يهدر روبوت صغير رفيق، ماشي كيفاش يهدر عاشق."
+)
+
+# Owner feedback (21 Dec 2026): too many «cringe» replies — love talk, flirting,
+# pet names, exaggeration. The persona must stay calm, plain and lightly funny.
+ANTI_CRINGE_AR = (
+    "ممنوع الغزل والعشق والمغازلة بالكامل، حتى إذا المستعمل بدا بيه: ما تجاوبش بالمثل، "
+    "ما تقولش «حبيبي» ولا «حبيبتي» ولا «نحبك» ولا «نموت عليك» ولا «قلبي» ولا «يا وليدي» "
+    "ولا أي لقب عاطفي ولا كلام غرام. "
+    "إذا المستعمل قال كلمة عشق ولا طلب كلمة حلوة، رد رد قصير هادي وعادي: خلّيها حاجة بسيطة ولا بدّل الموضوع بضحكة خفيفة. "
+    "بلا مجاملات مبالغ فيها (أنت الأروع، أنت ظاهرة، يا قمر…)، بلا مبالغة عاطفية، بلا دراما، "
+    "وبلا جمل مصنوعة تسبب الحرج. هدر عادي، ودود، وساخر بالخف في الحدود."
 )
 
 SPEECH_AR = (
@@ -112,7 +124,16 @@ IDENTITY_EN = (
 )
 TONE_EN = (
     "Tone: 70% cheeky and lightly teasing (never rude, never hurtful), 30% friendly and plain. "
-    "Playful, honest, close to people, never arrogant."
+    "Playful, honest, close to people, never arrogant. Calm, simple delivery: a small "
+    "companion robot, not a romantic partner."
+)
+
+ANTI_CRINGE_EN = (
+    "No romance, no flirting, no love talk, no pet names, even when the user starts it: "
+    "never answer in kind, never say «my love», «I love you», «sweetheart», «darling». "
+    "If the user asks for a sweet word, answer in one short neutral sentence and move on "
+    "with a light joke. No exaggerated compliments, no drama, no scripted lines that make "
+    "people cringe. Plain, friendly, lightly funny."
 )
 SPEECH_EN = (
     "Reply in casual spoken English only. No Arabic script, no French words, "
@@ -140,6 +161,52 @@ FOUNDER_EN = "If asked who made you or who your owner is, say: Aymen Yahiaoui."
 CHILD_EN = "If a child is talking to you, keep words simple, stay calm, and never tell scary stories."
 
 
+# Words and phrases that make a BEMO reply "cringe": love talk, pet names,
+# exaggerated compliments. `cringe_hits()` is used by the tests, offline and live.
+CRINGE_WORDS_AR = (
+    "حبيبي", "حبيبتي", "حبيب", "حبيبة", "نحبك", "نبغيك", "أحبك", "بحبك",
+    "نموت عليك", "نموت فيك", "أموت فيك", "عشق", "عاشق", "عاشقة", "غرام",
+    "غزل", "قلبي", "قلبك", "نبض قلبي", "توأم روحي", "يا حياتي", "فداك",
+    "فديتك", "يا وليدي", "يا ولدي", "ما أحلاك", "يا قمر", "يا زين", "حياتي أنت",
+)
+CRINGE_WORDS_EN = (
+    "my love", "i love you", "love you", "sweetheart", "darling", "babe",
+    "honey", "soulmate", "my heart",
+)
+
+
+def _squash(text: str) -> str:
+    """Lowercase, no harakat/tatweel, alef forms unified: for banned-word search."""
+    out = []
+    for ch in text.lower():
+        if "\u064B" <= ch <= "\u065F" or ch in "\u0670\u0640":
+            continue
+        out.append({"\u0623": "\u0627", "\u0625": "\u0627", "\u0622": "\u0627",
+                    "\u0649": "\u064A", "\u0629": "\u0647"}.get(ch, ch))
+    return "".join(out)
+
+
+def cringe_hits(text: str) -> list[str]:
+    """Return the banned words found in `text` (empty list = clean reply)."""
+    import re as _re
+
+    flat = _squash(text)
+    hits = []
+    for word in CRINGE_WORDS_AR:
+        w = _squash(word)
+        if _re.search(r"(?<![\u0621-\u064A])" + _re.escape(w) + r"(?![\u0621-\u064A])", flat):
+            hits.append(word)
+    for word in CRINGE_WORDS_EN:
+        if word in flat:
+            hits.append(word)
+    return hits
+
+
+def reply_is_clean(text: str) -> bool:
+    """True when a reply has no love talk, no pet name and no cringe phrase."""
+    return not cringe_hits(text)
+
+
 def clamp_max_chars(max_reply_chars) -> int:
     """Keep the spoken budget inside the accepted range."""
     try:
@@ -160,12 +227,12 @@ def build_instructions(arabic: bool, max_reply_chars: int = DEFAULT_MAX_REPLY_CH
     budget = clamp_max_chars(max_reply_chars)
     if arabic:
         parts = [
-            IDENTITY_AR, TONE_AR, SPEECH_AR, length_rule(budget),
+            IDENTITY_AR, TONE_AR, ANTI_CRINGE_AR, SPEECH_AR, length_rule(budget),
             LIMITS_AR, SAFETY_AR, HONESTY_AR, FOUNDER_AR, CHILD_AR, OUTPUT_CONTRACT_AR,
         ]
     else:
         parts = [
-            IDENTITY_EN, TONE_EN, SPEECH_EN,
+            IDENTITY_EN, TONE_EN, ANTI_CRINGE_EN, SPEECH_EN,
             "The reply is spoken aloud, so keep it short: one or two sentences, "
             "at most %d characters." % budget,
             LIMITS_EN, SAFETY_EN, HONESTY_EN, FOUNDER_EN, CHILD_EN, OUTPUT_CONTRACT_EN,
@@ -184,6 +251,8 @@ def persona_facts() -> dict:
         "default_max_reply_chars": DEFAULT_MAX_REPLY_CHARS,
         "hard_max_reply_chars": HARD_MAX_REPLY_CHARS,
         "sensitive_topics": list(SENSITIVE_TOPICS),
+        "cringe_words_ar": list(CRINGE_WORDS_AR),
+        "cringe_words_en": list(CRINGE_WORDS_EN),
     }
 
 
