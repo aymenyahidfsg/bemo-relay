@@ -5,7 +5,8 @@ Runs on the owner's PC (or any host) and holds the provider key. The BEMO core
 never sees a credential: it only calls this relay over HTTPS.
 
 Endpoints
-  GET  /health          -> {"ok": true, "service": "bemo-relay", ...}
+  GET  /health          -> {"ok": true, "service": "bemo-relay", "persona": ...,
+                           "audio_filter": "chip", ...}
   POST /bemo/cloud      -> validated flat JSON reply (speech_text, emotion,
                            motor_action, servo_action, base64 WAV from Azure
                            Speech, voice id, provider label)
@@ -26,7 +27,10 @@ Personality: the system instructions come from bemo_persona.py (same file for
 the host relay and the container image), so every cloud reply uses one BEMO
 character and one voice.
 
-No third-party Python packages: standard library only.
+Dependencies: the standard library plus numpy and ffmpeg, needed by BEMO's own
+chip voice filter (bemo_chip.py -> scripts/voice/bemo_voice.py +
+bemo_robot.py). Cloud replies are returned as mono PCM 16-bit WAV at 22,050 Hz,
+the same format the offline library uses.
 """
 import base64
 import hmac
