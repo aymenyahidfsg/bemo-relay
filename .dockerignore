@@ -1,4 +1,7 @@
-# Allow only what the image needs: the relay and its persona module.
+# Allow only what the image needs: the relay, its persona and the voice filter.
 *
 !relay_server.py
 !bemo_persona.py
+!bemo_chip.py
+!bemo_voice.py
+!bemo_robot.py

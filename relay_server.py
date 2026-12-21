@@ -30,19 +30,20 @@ No third-party Python packages: standard library only.
 """
 import base64
 import hmac
+import http.client
 import json
 import os
 import re
 import sys
 import threading
 import time
-import urllib.error
-import urllib.request
+import urllib.parse
 import uuid
 import xml.sax.saxutils as saxutils
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import bemo_chip
 from bemo_persona import PERSONA_VERSION, build_instructions
 
 EMOTIONS = [
@@ -88,6 +89,60 @@ def cfg(name, default=""):
 
 def log(msg):
     print(time.strftime("%H:%M:%S") + " " + msg, flush=True)
+
+
+# --------------------------------------------------------------- warm TLS links
+# One kept-alive HTTPS connection per host. The first request of a process pays
+# the TLS handshake; later requests reuse the socket. A stale socket is dropped
+# and the request is retried once, so nothing can hang on the device.
+_pool = {}
+_pool_lock = threading.Lock()
+
+
+def _drop(host):
+    with _pool_lock:
+        conn = _pool.pop(host, None)
+    if conn is not None:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
+def https_post(url, headers, body, timeout=45):
+    """POST to `url` on a reused connection. Returns (status, body_bytes).
+
+    Raises RelayError(504) when the host cannot be reached and
+    RelayError(502) when the host answers with an error status.
+    """
+    parts = urllib.parse.urlsplit(url)
+    host, path = parts.netloc, parts.path + (("?" + parts.query) if parts.query else "")
+    last = None
+    for attempt in (0, 1):
+        with _pool_lock:
+            conn = _pool.get(host)
+            if conn is None:
+                conn = http.client.HTTPSConnection(host, timeout=timeout)
+                _pool[host] = conn
+        try:
+            conn.request("POST", path, body=body,
+                         headers=dict(headers, Connection="keep-alive"))
+            resp = conn.getresponse()
+            data = resp.read()
+            if resp.will_close:
+                _drop(host)
+            if resp.status >= 400:
+                raise RelayError(502, "http_%d" % resp.status,
+                                 data.decode("utf-8", "replace")[:300])
+            return resp.status, data
+        except RelayError:
+            raise
+        except (http.client.HTTPException, OSError) as e:
+            _drop(host)
+            last = e
+            if attempt:
+                break
+    raise RelayError(504, "unreachable", str(last)[:200])
 
 
 def allow_request(client_ip):
@@ -162,25 +217,17 @@ def call_foundry(query, context, max_reply_chars, request_id):
         "instructions": instructions,
         "input": query,
         "max_output_tokens": 2500,
-        "reasoning": {"effort": "low"},
+        # FOUNDRY_EFFORT=minimal cuts thinking time; low keeps more nuance.
+        "reasoning": {"effort": cfg("FOUNDRY_EFFORT", "low")},
         "text": {"format": {"type": "json_schema", "name": "bemo_reply", "strict": True,
                             "schema": build_schema(max_reply_chars)}},
     }
     url = endpoint.rstrip("/") + "/openai/v1/responses"
-    req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), method="POST",
-                                 headers={"api-key": key, "Content-Type": "application/json"})
     t0 = time.time()
-    try:
-        with urllib.request.urlopen(req, timeout=45) as resp:
-            raw = resp.read().decode("utf-8")
-            status = resp.status
-    except urllib.error.HTTPError as e:
-        detail = e.read().decode("utf-8", "replace")[:400]
-        raise RelayError(502, "foundry_http_%d" % e.code, detail)
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
-        raise RelayError(504, "foundry_unreachable", str(e)[:200])
+    _, raw = https_post(url, {"api-key": key, "Content-Type": "application/json"},
+                        json.dumps(body).encode("utf-8"), timeout=45)
     elapsed = time.time() - t0
-    data = json.loads(raw)
+    data = json.loads(raw.decode("utf-8"))
     text = None
     for item in data.get("output", []):
         if item.get("type") == "message":
@@ -204,7 +251,7 @@ def call_foundry(query, context, max_reply_chars, request_id):
     log("foundry ok id=%s model=%s persona=%s lang=%s chars=%d latency=%.2fs tokens=%s/%s" % (
         request_id, deployment, PERSONA_VERSION, "ar" if ar else "en", len(speech), elapsed,
         usage.get("input_tokens", "?"), usage.get("output_tokens", "?")))
-    return speech, emotion, motor, servo
+    return speech, emotion, motor, servo, elapsed
 
 
 def synth_speech(text, request_id):
@@ -218,24 +265,40 @@ def synth_speech(text, request_id):
         "<voice name='%s'>%s</voice></speak>" % (lang, voice, saxutils.escape(text))
     )
     url = "https://%s.tts.speech.microsoft.com/cognitiveservices/v1" % region
-    req = urllib.request.Request(url, data=ssml.encode("utf-8"), method="POST", headers={
+    t0 = time.time()
+    # Same base format as the offline library (24 kHz mp3), so the chip filter
+    # gets the same input it gets offline.
+    _, raw = https_post(url, {
         "Ocp-Apim-Subscription-Key": key,
         "Content-Type": "application/ssml+xml; charset=utf-8",
-        "X-Microsoft-OutputFormat": "riff-16khz-16bit-mono-pcm",
-        "User-Agent": "BEMO-Relay/1.0",
-    })
-    t0 = time.time()
-    try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            wav = resp.read()
-    except urllib.error.HTTPError as e:
-        raise RelayError(502, "speech_http_%d" % e.code, e.read().decode("utf-8", "replace")[:200])
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
-        raise RelayError(504, "speech_unreachable", str(e)[:200])
-    if len(wav) < 44 or wav[:4] != b"RIFF":
+        "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3",
+        "User-Agent": "BEMO-Relay/1.1",
+    }, ssml.encode("utf-8"), timeout=30)
+    if len(raw) < 512:
+        raise RelayError(502, "speech_bad_audio")
+    t_speech = time.time() - t0
+    info = {"voice": voice, "speech_ms": round(t_speech * 1000.0, 1),
+            "base_bytes": len(raw), "filter": "none", "filter_ms": 0.0}
+    if bemo_chip.enabled():
+        try:
+            audio, chip = bemo_chip.apply_chip(raw, "ar" if ar else "en")
+            info.update(filter=chip.get("filter", "chip"),
+                        filter_ms=float(chip.get("filter_ms", 0.0)),
+                        f0_in_hz=chip.get("f0_in_hz"), f0_out_hz=chip.get("f0_out_hz"),
+                        f0_target_hz=chip.get("f0_target_hz"))
+        except Exception as e:  # never lose the reply: fall back to the raw base line
+            log("chip failed id=%s %r" % (request_id, e))
+            audio = bemo_chip.to_wav_22050(raw)
+    else:
+        audio = bemo_chip.to_wav_22050(raw)
+    if len(audio) < 44 or audio[:4] != b"RIFF":
         raise RelayError(502, "speech_bad_wav")
-    log("speech ok id=%s voice=%s wav=%d latency=%.2fs" % (request_id, voice, len(wav), time.time() - t0))
-    return base64.b64encode(wav).decode("ascii"), voice
+    info["audio_bytes"] = len(audio)
+    info["audio_ms"] = bemo_chip.wav_duration_ms(audio)
+    log("speech ok id=%s voice=%s base=%dB out=%dB filter=%s speech=%.2fs filter=%.2fs" % (
+        request_id, voice, len(raw), len(audio), info["filter"],
+        info["speech_ms"] / 1000.0, info["filter_ms"] / 1000.0))
+    return base64.b64encode(audio).decode("ascii"), info
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -257,6 +320,7 @@ class Handler(BaseHTTPRequestHandler):
                              "model": cfg("FOUNDRY_DEPLOYMENT", "gpt-5-mini"),
                              "region": cfg("SPEECH_REGION", "francecentral"),
                              "persona": PERSONA_VERSION,
+                             "audio_filter": bemo_chip.CHARACTER if bemo_chip.enabled() else "none",
                              "mode": "cloud" if CLOUD_MODE else "host"})
         else:
             self._send(404, {"ok": False, "error": "not_found"})
@@ -294,15 +358,23 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(max_chars, int) or not (1 <= max_chars <= 240):
                 raise RelayError(400, "bad_reply_limit")
             t0 = time.time()
-            speech, emotion, motor, servo = call_foundry(query, context, max_chars, request_id)
-            audio_b64, voice = synth_speech(speech, request_id)
+            speech, emotion, motor, servo, t_foundry = call_foundry(query, context, max_chars, request_id)
+            audio_b64, audio_info = synth_speech(speech, request_id)
+            total = time.time() - t0
             payload = {
                 "speech_text": speech,
                 "emotion": emotion,
                 "motor_action": motor,
                 "servo_action": servo,
                 "audio_wav_base64": audio_b64,
-                "audio_voice": voice,
+                "audio_voice": audio_info["voice"],
+                "audio_filter": audio_info["filter"],
+                "server_ms": {
+                    "foundry": round(t_foundry * 1000.0, 1),
+                    "speech": audio_info["speech_ms"],
+                    "filter": round(float(audio_info["filter_ms"]), 1),
+                    "total": round(total * 1000.0, 1),
+                },
                 "provider": "microsoft-foundry:%s+azure-speech:%s" % (
                     cfg("FOUNDRY_DEPLOYMENT", "gpt-5-mini"), cfg("SPEECH_REGION", "francecentral")),
                 "request_id": request_id,
