@@ -333,12 +333,16 @@ def _azure_save(text: str, voice: str, rate: str, pitch: str, mp3_path: pathlib.
 # --------------------------------------------------------------------------- report / manifest helpers
 def postprocess(mp3_path: pathlib.Path, wav_path: pathlib.Path, trim: bool = True,
                 character: str | None = None, character_seed: int = 20261216,
-                lang: str | None = None) -> dict:
+                lang: str | None = None, measure: bool = True) -> dict:
     """Decode TTS audio -> optional BEMO character transform -> trim, loudnorm, WAV.
 
     `lang` is the base language of the clip ('ar' or 'en') and selects any
     per-language target F0 of the character preset (e.g. chip: 290 Hz ar / 430 Hz en).
     Returns character info: {'character': name|None, 'f0_in_hz': ..., 'f0_target_hz': ...}.
+
+    `measure=False` skips the two informational F0 estimates (input/out) for
+    latency on small machines. The audio is unchanged: the character transform
+    gets its own target and measures the input pitch itself.
     """
     wav_path = pathlib.Path(wav_path)
     wav_path.parent.mkdir(parents=True, exist_ok=True)
@@ -346,7 +350,7 @@ def postprocess(mp3_path: pathlib.Path, wav_path: pathlib.Path, trim: bool = Tru
     with tempfile.TemporaryDirectory(prefix="bemo_post_") as td:
         if character:
             x = br.decode_audio(mp3_path)
-            f0 = br.estimate_f0(x)
+            f0 = br.estimate_f0(x) if measure else 0.0
             target = br.target_f0_for(character, lang or "ar")
             # apply and record how far the adaptive pitch targeting moved this base
             y = br.robotize(x, character, seed=character_seed, target_f0_hz=target)
@@ -374,7 +378,7 @@ def postprocess(mp3_path: pathlib.Path, wav_path: pathlib.Path, trim: bool = Tru
         sr, ch, sw, n = w.getframerate(), w.getnchannels(), w.getsampwidth(), w.getnframes()
         raw = w.readframes(n)
     z = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
-    if len(z) > 2000:
+    if measure and len(z) > 2000:
         info["f0_out_hz"] = round(br.estimate_f0(z), 1)
     return info
 
