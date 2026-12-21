@@ -1,7 +1,10 @@
-# Allow only what the image needs: the relay, its persona and the voice filter.
+# Allow only what the image needs: the relay, its persona, the pronunciation
+# pass and the voice filter.
 *
 !relay_server.py
 !bemo_persona.py
 !bemo_chip.py
+!bemo_speech_text.py
 !bemo_voice.py
 !bemo_robot.py
+!voice_profile.json
