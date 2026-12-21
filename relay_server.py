@@ -22,6 +22,10 @@ Config (environment, or KEY=VALUE files loaded from ~/.bemo/foundry.env then
   BEMO_RELAY_TOKEN             optional shared secret; when set the device must
                                send X-Bemo-Relay-Token
 
+Personality: the system instructions come from bemo_persona.py (same file for
+the host relay and the container image), so every cloud reply uses one BEMO
+character and one voice.
+
 No third-party Python packages: standard library only.
 """
 import base64
@@ -38,6 +42,8 @@ import uuid
 import xml.sax.saxutils as saxutils
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from bemo_persona import PERSONA_VERSION, build_instructions
 
 EMOTIONS = [
     "neutral", "happy", "content", "relieved", "playful", "proud", "smug", "excited",
@@ -149,18 +155,8 @@ def call_foundry(query, context, max_reply_chars, request_id):
     if not key or not endpoint:
         raise RelayError(503, "relay_not_configured")
     ar = bool(ARABIC_RE.search(query))
-    instructions = (
-        "You are BEMO (بيمو), a small expressive companion robot invented by the Algerian founder "
-        "Aymen Yahiaoui. Personality: 70% cheeky/playful/sarcastic teasing, 30% friendly and normal; "
-        "never insulting or unsafe. "
-        + ("The user message contains Arabic letters: reply ONLY in natural Algerian Darja written in "
-           "Arabic script. Do not use Latin letters and do not mix English words." if ar else
-           "The user message has no Arabic letters: reply in casual English.")
-        + f" Keep speech_text at most {max_reply_chars} characters. "
-        "This is spoken aloud by a robot: short, natural, no lists, no emoji, no markdown. "
-        "Give an emotion from the allowed enum and a safe motor/servo action; use 'none' when unsure. "
-        "Never claim abilities the robot does not have (no camera, no flying, no leaving the desk)."
-    )
+    # One persona, one voice: the instructions come from bemo_persona.py only.
+    instructions = build_instructions(ar, max_reply_chars)
     body = {
         "model": deployment,
         "instructions": instructions,
@@ -205,8 +201,8 @@ def call_foundry(query, context, max_reply_chars, request_id):
     motor = reply.get("motor_action") if reply.get("motor_action") in MOTOR_ACTIONS else "none"
     servo = reply.get("servo_action") if reply.get("servo_action") in SERVO_ACTIONS else "none"
     usage = data.get("usage", {})
-    log("foundry ok id=%s model=%s lang=%s chars=%d latency=%.2fs tokens=%s/%s" % (
-        request_id, deployment, "ar" if ar else "en", len(speech), elapsed,
+    log("foundry ok id=%s model=%s persona=%s lang=%s chars=%d latency=%.2fs tokens=%s/%s" % (
+        request_id, deployment, PERSONA_VERSION, "ar" if ar else "en", len(speech), elapsed,
         usage.get("input_tokens", "?"), usage.get("output_tokens", "?")))
     return speech, emotion, motor, servo
 
@@ -260,6 +256,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, {"ok": True, "service": "bemo-relay", "provider": "microsoft-foundry+azure-speech",
                              "model": cfg("FOUNDRY_DEPLOYMENT", "gpt-5-mini"),
                              "region": cfg("SPEECH_REGION", "francecentral"),
+                             "persona": PERSONA_VERSION,
                              "mode": "cloud" if CLOUD_MODE else "host"})
         else:
             self._send(404, {"ok": False, "error": "not_found"})

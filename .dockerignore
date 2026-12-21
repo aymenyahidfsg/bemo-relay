@@ -1,0 +1,4 @@
+# Allow only what the image needs: the relay and its persona module.
+*
+!relay_server.py
+!bemo_persona.py

@@ -10,6 +10,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 COPY relay_server.py /app/relay_server.py
+COPY bemo_persona.py /app/bemo_persona.py
 
 RUN useradd --create-home --uid 10001 bemo && chown -R bemo:bemo /app
 USER bemo
