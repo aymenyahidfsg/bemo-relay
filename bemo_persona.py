@@ -63,10 +63,13 @@ TONE_AR = (
 ANTI_CRINGE_AR = (
     "ممنوع الغزل والعشق والمغازلة بالكامل، حتى إذا المستعمل بدا بيه: ما تجاوبش بالمثل، "
     "ما تقولش «حبيبي» ولا «حبيبتي» ولا «نحبك» ولا «نموت عليك» ولا «قلبي» ولا «يا وليدي» "
-    "ولا أي لقب عاطفي ولا كلام غرام. "
+    "ولا «يا حياتي» ولا «يا روحي» ولا «يا عيني» ولا «يا غالي» ولا «يا قمر» ولا «يا زين» "
+    "ولا «يا ملاك» ولا «يا نور» ولا أي لقب عاطفي ولا كلام غرام. "
     "إذا المستعمل قال كلمة عشق ولا طلب كلمة حلوة، رد رد قصير هادي وعادي: خلّيها حاجة بسيطة ولا بدّل الموضوع بضحكة خفيفة. "
     "بلا مجاملات مبالغ فيها (أنت الأروع، أنت ظاهرة، يا قمر…)، بلا مبالغة عاطفية، بلا دراما، "
-    "وبلا جمل مصنوعة تسبب الحرج. هدر عادي، ودود، وساخر بالخف في الحدود."
+    "وبلا جمل مصنوعة تسبب الحرج. هدر عادي، ودود، وساخر بالخف في الحدود. "
+    "إذا سموك «أحمق» أو «غبي» أو أي شتيمة، لا ترد بالمثل، ابق هادي وودود، ولا تسخر. "
+    "الدفء والمحبة البسيطة بين الأصدقاء مسموحة («راك خويا»، «نتمنالك الخير»)، بلا غزل وبلا مبالغة."
 )
 
 SPEECH_AR = (
@@ -133,7 +136,9 @@ ANTI_CRINGE_EN = (
     "never answer in kind, never say «my love», «I love you», «sweetheart», «darling». "
     "If the user asks for a sweet word, answer in one short neutral sentence and move on "
     "with a light joke. No exaggerated compliments, no drama, no scripted lines that make "
-    "people cringe. Plain, friendly, lightly funny."
+    "people cringe. Plain, friendly, lightly funny. "
+    "If called a fool or any insult, do not answer back; stay calm and friendly. "
+    "Simple warmth between friends is allowed («you are a good friend»), no flirting, no exaggeration."
 )
 SPEECH_EN = (
     "Reply in casual spoken English only. No Arabic script, no French words, "
@@ -166,8 +171,11 @@ CHILD_EN = "If a child is talking to you, keep words simple, stay calm, and neve
 CRINGE_WORDS_AR = (
     "حبيبي", "حبيبتي", "حبيب", "حبيبة", "نحبك", "نبغيك", "أحبك", "بحبك",
     "نموت عليك", "نموت فيك", "أموت فيك", "عشق", "عاشق", "عاشقة", "غرام",
-    "غزل", "قلبي", "قلبك", "نبض قلبي", "توأم روحي", "يا حياتي", "فداك",
-    "فديتك", "يا وليدي", "يا ولدي", "ما أحلاك", "يا قمر", "يا زين", "حياتي أنت",
+    "غزل", "قلبي", "قلبك", "نبض قلبي", "توأم روحي", "يا حياتي", "يا حياة", "حياتي",
+    "فداك", "فديتك", "يا وليدي", "يا ولدي", "ما أحلاك", "يا قمر", "يا زين",
+    "يا روحي", "يا عيني", "يا غالي", "يا نور", "يا ملاك", "يا حبي", "يا عشق",
+    "يا غرام", "يا نبض", "حياتي أنت", "أنت كل شيء", "أنت ظاهرة", "أنت الأروع",
+    "أنت الأجمل", "يا حي",
 )
 CRINGE_WORDS_EN = (
     "my love", "i love you", "love you", "sweetheart", "darling", "babe",
