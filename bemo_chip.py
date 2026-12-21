@@ -69,8 +69,11 @@ def apply_chip(wav_bytes: bytes, lang: str = "ar") -> tuple:
         src = pathlib.Path(td) / "base.wav"
         dst = pathlib.Path(td) / "chip.wav"
         src.write_bytes(wav_bytes)
+        # measure=False skips the two informational F0 estimates (latency only;
+        # the audio bytes stay identical, see cloud/check_chip_parity.py).
         info = bemo_voice.postprocess(src, dst, trim=True, character=CHARACTER,
-                                      lang=lang if lang in ("ar", "en") else "ar")
+                                      lang=lang if lang in ("ar", "en") else "ar",
+                                      measure=False)
         out = dst.read_bytes()
     info = dict(info)
     info["filter"] = CHARACTER
